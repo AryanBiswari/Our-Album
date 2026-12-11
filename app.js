@@ -25,6 +25,8 @@
   let musicStarted = false;
   let padOscillators = [];
   let lightboxIndex = -1;
+  const mobileQuery = window.matchMedia('(max-width: 767px)');
+  let isMobileMode = mobileQuery.matches;
 
   // DOM
   const bookEl = document.getElementById('book');
@@ -327,102 +329,122 @@
     const pages = composePages(photos);
     const totalInteriorPages = pages.length;
 
-    // Pair pages into physical double-sided sheets
+    // Pair pages into physical double-sided sheets (or single pages on mobile)
     const sheetDefs = [];
+    photoToSheet.clear();
 
-    // Sheet 0: Front Cover + Inside Front Dedication
     const coverPhoto = photos[0] ? photos[0].src : '';
-    sheetDefs.push({
-      frontType: 'cover',
-      backType: 'dedication',
-      frontHtml: `
-        <div class="cover-face" style="width:100%;height:100%;">
-          <div class="cover-frame">
-            <div class="cover-top-ornament">❦ ❦ ❦</div>
-            ${
-              coverPhoto
-                ? `<div class="cover-photo-medallion"><img src="${coverPhoto}" alt="Cover photo" /></div>`
-                : ''
-            }
-            <div class="cover-titles">
-              <div id="cover-kicker" class="cover-kicker"></div>
-              <h1 id="cover-main-title" class="cover-main-title"></h1>
-              <div id="cover-date" class="cover-date"></div>
-            </div>
-            <div class="cover-open-cta">Open Album →</div>
+    const coverHtml = `
+      <div class="cover-face" style="width:100%;height:100%;">
+        <div class="cover-frame">
+          <div class="cover-top-ornament">❦ ❦ ❦</div>
+          ${
+            coverPhoto
+              ? `<div class="cover-photo-medallion"><img src="${coverPhoto}" alt="Cover photo" /></div>`
+              : ''
+          }
+          <div class="cover-titles">
+            <div id="cover-kicker" class="cover-kicker"></div>
+            <h1 id="cover-main-title" class="cover-main-title"></h1>
+            <div id="cover-date" class="cover-date"></div>
           </div>
+          <div class="cover-open-cta">Open Album →</div>
         </div>
-      `,
-      backHtml: `
-        <div class="dedication-page">
-          <div class="dedication-box">
-            <div class="brand-ornament" style="font-size:28px;">❦</div>
-            <p class="dedication-quote">
-              “Two souls, one heart — every photograph holds a moment we will treasure for all of eternity.”
-            </p>
-            <div class="dedication-divider"></div>
-            <div id="dedication-meta" class="dedication-meta"></div>
-            <div class="dedication-meta" style="margin-top:8px;opacity:0.7;">${photos.length} Photographs</div>
-          </div>
+      </div>
+    `;
+    const dedicationHtml = `
+      <div class="dedication-page">
+        <div class="dedication-box">
+          <div class="brand-ornament" style="font-size:28px;">❦</div>
+          <p class="dedication-quote">
+            “Two souls, one heart — every photograph holds a moment we will treasure for all of eternity.”
+          </p>
+          <div class="dedication-divider"></div>
+          <div id="dedication-meta" class="dedication-meta"></div>
+          <div class="dedication-meta" style="margin-top:8px;opacity:0.7;">${photos.length} Photographs</div>
         </div>
-      `,
-    });
+      </div>
+    `;
+    const closingHtml = `
+      <div class="dedication-page">
+        <div class="dedication-box">
+          <div class="brand-ornament" style="font-size:28px;">❦</div>
+          <p class="dedication-quote">
+            Thank you for sharing in our joy and celebrating the beginning of our forever.
+          </p>
+          <div class="dedication-divider"></div>
+          <div class="dedication-meta">Forever &amp; Always</div>
+        </div>
+      </div>
+    `;
+    const backCoverHtml = `
+      <div class="cover-face" style="width:100%;height:100%;">
+        <div class="cover-frame" style="justify-content:center;gap:16px;">
+          <div class="cover-top-ornament">❦</div>
+          <div class="cover-kicker">Finis</div>
+          <div class="cover-date">Crafted with Love</div>
+        </div>
+      </div>
+    `;
 
-    // Interior sheets
-    for (let p = 0; p < totalInteriorPages; p += 2) {
-      const sheetIdx = sheetDefs.length;
-      const frontPage = pages[p];
-      const backPage = pages[p + 1] || null;
+    if (isMobileMode) {
+      // Single-page stack for mobile viewports
+      sheetDefs.push({ frontHtml: coverHtml, backHtml: '' });
+      sheetDefs.push({ frontHtml: dedicationHtml, backHtml: '' });
+      for (let p = 0; p < totalInteriorPages; p++) {
+        const sheetIdx = sheetDefs.length;
+        const page = pages[p];
+        page.items.forEach(({ index }) => photoToSheet.set(index, sheetIdx));
+        sheetDefs.push({ frontHtml: buildPhotoPageHtml(page, p + 1), backHtml: '' });
+      }
+      sheetDefs.push({ frontHtml: closingHtml, backHtml: '' });
+      sheetDefs.push({ frontHtml: backCoverHtml, backHtml: '' });
+    } else {
+      // Sheet 0: Front Cover + Inside Front Dedication
+      sheetDefs.push({
+        frontType: 'cover',
+        backType: 'dedication',
+        frontHtml: coverHtml,
+        backHtml: dedicationHtml,
+      });
 
-      frontPage.items.forEach(({ index }) => photoToSheet.set(index, sheetIdx));
-      if (backPage) {
-        backPage.items.forEach(({ index }) => photoToSheet.set(index, sheetIdx + 1));
+      // Interior sheets
+      for (let p = 0; p < totalInteriorPages; p += 2) {
+        const sheetIdx = sheetDefs.length;
+        const frontPage = pages[p];
+        const backPage = pages[p + 1] || null;
+
+        frontPage.items.forEach(({ index }) => photoToSheet.set(index, sheetIdx));
+        if (backPage) {
+          backPage.items.forEach(({ index }) => photoToSheet.set(index, sheetIdx + 1));
+        }
+
+        sheetDefs.push({
+          frontType: 'photo',
+          backType: backPage ? 'photo' : 'closing',
+          frontHtml: buildPhotoPageHtml(frontPage, p + 1),
+          backHtml: backPage
+            ? buildPhotoPageHtml(backPage, p + 2)
+            : `
+            <div class="dedication-page">
+              <div class="dedication-box">
+                <div class="brand-ornament" style="font-size:28px;">❦</div>
+                <p class="dedication-quote">“And so begins our forever.”</p>
+                <div class="dedication-divider"></div>
+                <div class="dedication-meta">The End</div>
+              </div>
+            </div>`,
+        });
       }
 
+      // Final Sheet: Inside Back + Hardcover Back Cover
       sheetDefs.push({
-        frontType: 'photo',
-        backType: backPage ? 'photo' : 'closing',
-        frontHtml: buildPhotoPageHtml(frontPage, p + 1),
-        backHtml: backPage
-          ? buildPhotoPageHtml(backPage, p + 2)
-          : `
-          <div class="dedication-page">
-            <div class="dedication-box">
-              <div class="brand-ornament" style="font-size:28px;">❦</div>
-              <p class="dedication-quote">“And so begins our forever.”</p>
-              <div class="dedication-divider"></div>
-              <div class="dedication-meta">The End</div>
-            </div>
-          </div>`,
+        frontType: 'closing',
+        backType: 'cover',
+        frontHtml: closingHtml,
+        backHtml: backCoverHtml,
       });
     }
-
-    // Final Sheet: Inside Back + Hardcover Back Cover
-    sheetDefs.push({
-      frontType: 'closing',
-      backType: 'cover',
-      frontHtml: `
-        <div class="dedication-page">
-          <div class="dedication-box">
-            <div class="brand-ornament" style="font-size:28px;">❦</div>
-            <p class="dedication-quote">
-              Thank you for sharing in our joy and celebrating the beginning of our forever.
-            </p>
-            <div class="dedication-divider"></div>
-            <div class="dedication-meta">Forever &amp; Always</div>
-          </div>
-        </div>
-      `,
-      backHtml: `
-        <div class="cover-face" style="width:100%;height:100%;">
-          <div class="cover-frame" style="justify-content:center;gap:16px;">
-            <div class="cover-top-ornament">❦</div>
-            <div class="cover-kicker">Finis</div>
-            <div class="cover-date">Crafted with Love</div>
-          </div>
-        </div>
-      `,
-    });
 
     bookEl.innerHTML = '';
     sheets = sheetDefs.map((def, idx) => {
@@ -445,9 +467,10 @@
       return sheetEl;
     });
 
+    const maxSheet = isMobileMode ? sheets.length - 1 : sheets.length;
     pageSliderEl.min = '0';
-    pageSliderEl.max = String(sheets.length);
-    pageSliderEl.value = '0';
+    pageSliderEl.max = String(maxSheet);
+    pageSliderEl.value = String(Math.min(currentSheet, maxSheet));
 
     applyPrefs();
     updateBookLayout(true);
@@ -472,39 +495,60 @@
 
   function updateBookLayout(skipSound = false) {
     const total = sheets.length;
-    if (currentSheet <= 0) {
-      bookEl.dataset.state = 'cover';
-      pageIndicatorEl.textContent = 'Front Cover';
-    } else if (currentSheet >= total) {
-      bookEl.dataset.state = 'back';
-      pageIndicatorEl.textContent = 'Back Cover';
-    } else {
+    const maxSheet = isMobileMode ? total - 1 : total;
+
+    if (isMobileMode) {
       bookEl.dataset.state = 'open';
-      const leftPageNum = (currentSheet - 1) * 2;
-      const rightPageNum = leftPageNum + 1;
-      pageIndicatorEl.textContent =
-        leftPageNum === 0
-          ? `Page 1 • Dedication`
-          : `Pages ${leftPageNum}–${rightPageNum} • Spread ${currentSheet} of ${total - 1}`;
-    }
+      if (currentSheet <= 0) pageIndicatorEl.textContent = 'Cover';
+      else if (currentSheet === 1) pageIndicatorEl.textContent = 'Dedication';
+      else if (currentSheet >= maxSheet) pageIndicatorEl.textContent = 'Back Cover';
+      else pageIndicatorEl.textContent = `Page ${currentSheet - 1} / ${total - 4}`;
 
-    sheets.forEach((sheet, i) => {
-      const isFlipped = i < currentSheet;
-      sheet.classList.toggle('flipped', isFlipped);
-      sheet.style.transform = isFlipped ? 'rotateY(-180deg)' : 'rotateY(0deg)';
-
-      if (i === animatingSheet) {
-        sheet.style.zIndex = String(total + 25);
-      } else if (isFlipped) {
-        sheet.style.zIndex = String(i + 1);
+      sheets.forEach((sheet, i) => {
+        const isFlipped = i < currentSheet;
+        sheet.classList.toggle('flipped', isFlipped);
+        sheet.style.transform = isFlipped ? 'rotateY(-115deg)' : 'rotateY(0deg)';
+        sheet.style.opacity = isFlipped ? '0' : '1';
+        sheet.style.pointerEvents = isFlipped ? 'none' : 'auto';
+        sheet.style.zIndex = i === animatingSheet ? String(total + 25) : String(total - i);
+      });
+    } else {
+      if (currentSheet <= 0) {
+        bookEl.dataset.state = 'cover';
+        pageIndicatorEl.textContent = 'Front Cover';
+      } else if (currentSheet >= total) {
+        bookEl.dataset.state = 'back';
+        pageIndicatorEl.textContent = 'Back Cover';
       } else {
-        sheet.style.zIndex = String(total - i);
+        bookEl.dataset.state = 'open';
+        const leftPageNum = (currentSheet - 1) * 2;
+        const rightPageNum = leftPageNum + 1;
+        pageIndicatorEl.textContent =
+          leftPageNum === 0
+            ? `Page 1 • Dedication`
+            : `Pages ${leftPageNum}–${rightPageNum} • Spread ${currentSheet} of ${total - 1}`;
       }
-    });
+
+      sheets.forEach((sheet, i) => {
+        const isFlipped = i < currentSheet;
+        sheet.classList.toggle('flipped', isFlipped);
+        sheet.style.transform = isFlipped ? 'rotateY(-180deg)' : 'rotateY(0deg)';
+        sheet.style.opacity = '1';
+        sheet.style.pointerEvents = 'auto';
+
+        if (i === animatingSheet) {
+          sheet.style.zIndex = String(total + 25);
+        } else if (isFlipped) {
+          sheet.style.zIndex = String(i + 1);
+        } else {
+          sheet.style.zIndex = String(total - i);
+        }
+      });
+    }
 
     pageSliderEl.value = String(currentSheet);
     const atStart = currentSheet === 0;
-    const atEnd = currentSheet === total;
+    const atEnd = currentSheet >= maxSheet;
     btnPrevSide.disabled = atStart;
     btnPrev.disabled = atStart;
     btnFirst.disabled = atStart;
@@ -519,7 +563,8 @@
   }
 
   function goToSheet(targetSheet, skipSound = false) {
-    const clamped = Math.max(0, Math.min(sheets.length, targetSheet));
+    const maxSheet = isMobileMode ? sheets.length - 1 : sheets.length;
+    const clamped = Math.max(0, Math.min(maxSheet, targetSheet));
     if (clamped === currentSheet) return;
 
     // Identify the sheet visually sweeping across
@@ -535,7 +580,8 @@
   }
 
   function nextPage() {
-    if (currentSheet < sheets.length) {
+    const maxSheet = isMobileMode ? sheets.length - 1 : sheets.length;
+    if (currentSheet < maxSheet) {
       goToSheet(currentSheet + 1);
     }
   }
@@ -586,14 +632,26 @@
         const sheetWidth = sheetEl.getBoundingClientRect().width || 400;
         const isTopRight = sheetIdx === currentSheet;
         let angle;
-        if (isTopRight) {
-          const progress = Math.max(0, Math.min(1, -dx / sheetWidth));
-          angle = -180 * progress;
+        if (isMobileMode) {
+          if (dx < 0) {
+            const progress = Math.max(0, Math.min(1, -dx / sheetWidth));
+            angle = -115 * progress;
+            sheetEl.style.transform = `rotateY(${angle}deg)`;
+            sheetEl.style.opacity = String(1 - progress * 0.65);
+          } else {
+            sheetEl.style.transform = 'rotateY(0deg)';
+            sheetEl.style.opacity = '1';
+          }
         } else {
-          const progress = Math.max(0, Math.min(1, dx / sheetWidth));
-          angle = -180 * (1 - progress);
+          if (isTopRight) {
+            const progress = Math.max(0, Math.min(1, -dx / sheetWidth));
+            angle = -180 * progress;
+          } else {
+            const progress = Math.max(0, Math.min(1, dx / sheetWidth));
+            angle = -180 * (1 - progress);
+          }
+          sheetEl.style.transform = `rotateY(${angle}deg)`;
         }
-        sheetEl.style.transform = `rotateY(${angle}deg)`;
       }
     });
 
@@ -605,20 +663,30 @@
       } catch (_) {}
 
       const dx = e.clientX - startX;
-      const sheetWidth = sheetEl.getBoundingClientRect().width || 400;
+      const rect = sheetEl.getBoundingClientRect();
+      const sheetWidth = rect.width || 400;
       const isTopRight = sheetIdx === currentSheet;
       const isTopLeft = sheetIdx === currentSheet - 1;
 
       sheetEl.classList.remove('dragging');
 
       if (!isDragging) {
-        // Simple click
-        if (isTopRight) nextPage();
-        else if (isTopLeft) prevPage();
+        if (isMobileMode) {
+          const tapX = e.clientX - rect.left;
+          if (tapX < sheetWidth * 0.25 && currentSheet > 0) prevPage();
+          else nextPage();
+        } else {
+          if (isTopRight) nextPage();
+          else if (isTopLeft) prevPage();
+        }
         return;
       }
 
-      if (isTopRight) {
+      if (isMobileMode) {
+        if (-dx > sheetWidth * 0.2) nextPage();
+        else if (dx > sheetWidth * 0.2) prevPage();
+        else updateBookLayout(true);
+      } else if (isTopRight) {
         if (-dx > sheetWidth * 0.28) nextPage();
         else updateBookLayout(true);
       } else if (isTopLeft) {
@@ -843,6 +911,17 @@
     } else if (e.key.toLowerCase() === 'f') {
       btnFullscreen.click();
     }
+  });
+
+  mobileQuery.addEventListener('change', (e) => {
+    if (e.matches === isMobileMode || photos.length === 0) return;
+    const oldMax = isMobileMode ? Math.max(1, sheets.length - 1) : Math.max(1, sheets.length);
+    const ratio = currentSheet / oldMax;
+    isMobileMode = e.matches;
+    buildBook();
+    const newMax = isMobileMode ? sheets.length - 1 : sheets.length;
+    currentSheet = Math.round(ratio * newMax);
+    updateBookLayout(true);
   });
 
   // Boot

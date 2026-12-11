@@ -312,8 +312,11 @@ html, body {
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  transition: transform var(--flip-duration) cubic-bezier(0.22, 0.61, 0.36, 1);
-  will-change: transform;
+  transition:
+    transform var(--flip-duration) cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.55s ease;
+  will-change: transform, opacity;
+  touch-action: pan-y;
   cursor: pointer;
 }
 
@@ -819,6 +822,8 @@ html, body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.35) transparent;
   padding: 18px 20px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -1118,4 +1123,131 @@ html, body {
   .stage-wrapper { padding: 10px 14px; }
   .side-nav { display: none; }
   .scrubber-hint { display: none; }
+}
+
+@media (hover: none), (max-width: 767px) {
+  .photo-zoom-btn {
+    opacity: 0.85;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --book-w: min(92vw, 440px);
+    --book-h: min(72vh, 620px);
+  }
+
+  .topbar {
+    height: 54px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topbar-center,
+  .topbar-right {
+    flex: 0 0 auto;
+  }
+
+  .brand-btn {
+    padding: 4px 6px;
+    gap: 6px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .brand-text {
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 13px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .page-indicator {
+    font-size: 12.5px;
+    padding: 4px 9px;
+  }
+
+  .topbar-right {
+    gap: 5px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #btn-fullscreen {
+    display: none;
+  }
+
+  .stage-wrapper {
+    height: calc(100vh - 54px - 64px);
+    padding: 8px 10px;
+  }
+
+  .book[data-state="cover"],
+  .book[data-state="open"],
+  .book[data-state="back"] {
+    transform: translateX(0%);
+  }
+
+  .sheet {
+    left: 0;
+    width: 100%;
+  }
+
+  .sheet-front {
+    border-radius: 6px 12px 12px 6px;
+  }
+
+  .bottom-dock {
+    height: 64px;
+    padding: 0 12px;
+  }
+
+  .dock-controls {
+    gap: 6px;
+  }
+
+  .dock-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: 104px;
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .gallery-thumb {
+    height: 104px;
+  }
+
+  .lightbox-nav {
+    width: 38px;
+    height: 38px;
+  }
+
+  .lightbox-prev { left: 8px; }
+  .lightbox-next { right: 8px; }
+
+  .lightbox-caption {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
 }
